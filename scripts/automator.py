@@ -34,7 +34,7 @@ BLOCK_END = "<!-- automator:end -->"
 def make_block(handoff):
     return (f"{BLOCK_START}\n## Automator\n"
             f"- At the start of a session, read {handoff} and continue from its last point.\n"
-            f"- After every finished step, update {handoff}: the next step, where you stopped, what was done.\n"
+            f"- After every finished step, update {handoff}: the next step, where you stopped, what was done, and anything tried that did not work.\n"
             f"- When the user types \"استمر\", re-read {handoff} and continue from the last point.\n"
             f"- If a question is waiting for the owner, ask it and wait instead of continuing.\n"
             f"{BLOCK_END}\n")
@@ -51,6 +51,9 @@ Claude updates this file after every finished step. Keep it short. Newest state 
 
 ## Open questions for the owner
 - none
+
+## Tried and did not work
+- (one line each: what was tried, why it failed; do not try it again)
 
 ## Goal
 -
@@ -383,7 +386,7 @@ def hook(event):
             # stdout of PreCompact becomes extra instructions for the compaction summary.
             print(
                 "Automator is on in this project. In the summary, keep a clear record of: the overall goal, "
-                "what was finished, the exact step in progress and where it stopped, the next step, "
+                "what was finished, the exact step in progress and where it stopped, the next step, approaches that failed, "
                 f"files changed, and open questions for the owner. Right after compaction, {rel} must be "
                 "brought up to date from this summary."
             )

@@ -22,6 +22,7 @@ check "on: CLAUDE.md block added" 'grep -q "automator:start" "$P/CLAUDE.md"'
 check "on: block has owner-question rule" 'grep -q "question is waiting for the owner" "$P/CLAUDE.md"'
 check "on: HANDOFF.md created, next step first" '[ "$(grep -m1 "^## " "$P/HANDOFF.md")" = "## Next step" ]'
 python3 "$S" on >/dev/null
+check "on: template has tried-and-failed section" 'grep -q "## Tried and did not work" "$P/HANDOFF.md"'
 check "on twice: block once" '[ "$(grep -c "automator:start" "$P/CLAUDE.md")" = 1 ]'
 check "on: nothing committed" '[ -z "$(git -C "$P" log --oneline 2>/dev/null)" ]'
 

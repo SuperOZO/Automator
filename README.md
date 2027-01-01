@@ -33,7 +33,7 @@
 
 فيه وضعين:
 
-- **كامل (`/auto on`):** لمشروع ما عندهش ملف تسليم. يزيد أسطر في `CLAUDE.md` مرة وحدة، ويعمل `HANDOFF.md` من قالب، ويشغل التنبيهات.
+- **كامل (`/auto on`):** لمشروع ما عندهش ملف تسليم. يزيد أسطر في `CLAUDE.md` مرة وحدة، ويعمل `HANDOFF.md` من قالب فيه قسم "اللي جربناه وما نفعش"، ويشغل التنبيهات.
 - **تنبيهات بس (`/auto alerts`):** لمشروع عنده طريقته الخاصة زي OZO. ما يلمسش `CLAUDE.md` وما يعملش ملف تسليم. كلمة "استمر" تقرا ملف التسليم متاع المشروع.
 
 الأوامر ما تعملش commit ولا push. لو تبي الإعداد يقعد في الجلسات الجاية، قول لـ Claude يعمل commit.
@@ -44,7 +44,7 @@
 <!-- automator:start -->
 ## Automator
 - At the start of a session, read HANDOFF.md and continue from its last point.
-- After every finished step, update HANDOFF.md: the next step, where you stopped, what was done.
+- After every finished step, update HANDOFF.md: the next step, where you stopped, what was done, and anything tried that did not work.
 - When the user types "استمر", re-read HANDOFF.md and continue from the last point.
 - If a question is waiting for the owner, ask it and wait instead of continuing.
 <!-- automator:end -->
