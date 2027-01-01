@@ -1,5 +1,5 @@
 {
-  "description": "Automator: handoff on compaction, resume word, phone alerts",
+  "description": "auto: handoff on compaction, resume word, phone alerts",
   "hooks": {
     "PreCompact": [
       {

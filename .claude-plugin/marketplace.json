@@ -1,9 +1,11 @@
 {
   "name": "automator-marketplace",
-  "owner": { "name": "SuperOZO" },
+  "owner": {
+    "name": "SuperOZO"
+  },
   "plugins": [
     {
-      "name": "automator",
+      "name": "auto",
       "source": "./",
       "description": "Keeps long builds going across context compaction, with ntfy phone alerts."
     }
