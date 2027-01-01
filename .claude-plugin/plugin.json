@@ -1,12 +1,11 @@
 {
   "name": "auto",
-  "version": "0.3.1",
-  "description": "Keeps long builds going across context compaction: HANDOFF.md, resume hooks, per-project on/off, and ntfy phone alerts.",
+  "version": "0.4.0",
+  "description": "For OZO: when a part of the plan ends, Claude Code starts the next part by itself, and stops when the owner is needed.",
   "keywords": [
     "handoff",
-    "compaction",
-    "ntfy",
-    "notifications",
-    "resume"
+    "continue",
+    "plan",
+    "ozo"
   ]
 }

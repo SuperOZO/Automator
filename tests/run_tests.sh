@@ -1,79 +1,76 @@
 #!/usr/bin/env bash
-# Runs the hook script against sample inputs in throwaway git repos.
+# Runs the hooks against sample inputs in a throwaway copy of OZO's layout.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 S="$ROOT/scripts/automator.py"
-P="$(mktemp -d)"; Q="$(mktemp -d)"; trap 'rm -rf "$P" "$Q"' EXIT
-git -C "$P" init -q; git -C "$Q" init -q
+P="$(mktemp -d)"; trap 'rm -rf "$P"' EXIT
+git -C "$P" init -q; git -C "$P" config user.email t@t; git -C "$P" config user.name t
+mkdir -p "$P/docs/build/log"; printf '# Handover note\n**First in the new session:** part 5\n' > "$P/docs/build/log/handover.md"
+git -C "$P" add -A; git -C "$P" commit -qm start
 export CLAUDE_PROJECT_DIR="$P" AUTOMATOR_LOG="$P/.log"
-unset AUTOMATOR_NTFY_TOPIC AUTOMATOR_MODE AUTOMATOR_HANDOFF
+unset AUTOMATOR_MODE AUTOMATOR_HANDOFF AUTOMATOR_MAX_PARTS AUTOMATOR_CONTINUE
+SID="t$$"; rm -f /tmp/automator-state-$SID.json
 fail=0
 check() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }
-ss() { echo "{\"source\":\"$1\",\"session_id\":\"s1\"}" | python3 "$S" hook sessionstart; }
+PART='1. **Built:** part 5 (merged #41)\n2. **Next:** part 6\n3. **Questions / readings:** none\n4. **Minutes and context:** 120 of 700\n5. **Maestro reminder:** Not yet'
+stop() { printf '{"session_id":"%s","stop_hook_active":%s,"last_assistant_message":"%s","background_tasks":%s}' "$SID" "${2:-false}" "$1" "${3:-[]}" | python3 "$S" hook stop; }
+commit() { echo "$1" >> "$P/f"; git -C "$P" add -A; git -C "$P" commit -qm "$1"; }
+blocks() { echo "$1" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read() or "{}"); sys.exit(0 if d.get("decision")=="block" else 1)'; }
 
-out=$(ss compact)
-check "off by default: sessionstart silent" '[ -z "$out" ]'
+out=$(stop "$PART")
+check "off by default: no block" '[ -z "$out" ]'
 
-# --- full mode ---
-printf '# My project\r\nline two' > "$P/CLAUDE.md"; cp "$P/CLAUDE.md" "$P/.orig"
-python3 "$S" on >/dev/null
-check "on: mode full" 'grep -q "\"mode\": \"full\"" "$P/.claude/automator.json"'
-check "on: CLAUDE.md block added" 'grep -q "automator:start" "$P/CLAUDE.md"'
-check "on: block has owner-question rule" 'grep -q "question is waiting for the owner" "$P/CLAUDE.md"'
-check "on: HANDOFF.md created, next step first" '[ "$(grep -m1 "^## " "$P/HANDOFF.md")" = "## Next step" ]'
-python3 "$S" on >/dev/null
-check "on: template has tried-and-failed section" 'grep -q "## Tried and did not work" "$P/HANDOFF.md"'
-check "on twice: block once" '[ "$(grep -c "automator:start" "$P/CLAUDE.md")" = 1 ]'
-check "on: nothing committed" '[ -z "$(git -C "$P" log --oneline 2>/dev/null)" ]'
+export AUTOMATOR_MODE=on
+out=$(echo '{"source":"compact"}' | python3 "$S" hook sessionstart)
+check "sessionstart: note names OZO handover" 'echo "$out" | grep -q "docs/build/log/handover.md"'
 
-printf '# HANDOFF\n## Next step\n- build login screen\n' > "$P/HANDOFF.md"
-echo '{"trigger":"auto","session_id":"s1"}' | python3 "$S" hook precompact > "$P/.pc"
-check "precompact full: prints instructions" 'grep -q "open questions" "$P/.pc"'
-check "precompact: records trigger" '[ "$(cat /tmp/automator-compact-s1)" = auto ]'
-out=$(ss compact)
-check "sessionstart full: valid JSON" 'echo "$out" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d[\"hookSpecificOutput\"][\"hookEventName\"]==\"SessionStart\""'
-check "sessionstart full: has handoff + wait rule" 'echo "$out" | grep -q "build login screen" && echo "$out" | grep -q "ask it and wait"'
-check "sessionstart: auto compaction -> resume alert tried" 'grep -q "Compacted and resumed" "$P/.log"'
-: > "$P/.log"
-echo '{"trigger":"manual","session_id":"s1"}' | python3 "$S" hook precompact >/dev/null; ss compact >/dev/null
-check "manual /compact: no resume alert" '! grep -q "Compacted and resumed" "$P/.log"'
+commit part5; out=$(stop "$PART")
+check "part summary: continues" 'blocks "$out"'
+check "reason points to handover + wait sign" 'echo "$out" | grep -q "handover.md" && echo "$out" | grep -q "\[auto:wait\]"'
+out=$(stop "$PART" true)
+check "no new commit since last continue: waits" '[ -z "$out" ]'
+commit part6; out=$(stop "$PART" true)
+check "new commit after continue: continues again (stop_hook_active true)" 'blocks "$out"'
 
-out=$(echo '{"prompt":"  استمر  "}' | python3 "$S" hook prompt)
-check "prompt استمر: injects handoff" 'echo "$out" | grep -q "build login screen"'
-out=$(echo '{"prompt":"استمر في بناء الشاشة"}' | python3 "$S" hook prompt)
-check "prompt other text: silent" '[ -z "$out" ]'
+out=$(stop "Part 7 needs money rule. [auto:wait]")
+check "wait sign: waits" '[ -z "$out" ]'
+out=$(stop "$PART\nShould I use A or B?")
+check "ends with a question: waits" '[ -z "$out" ]'
+out=$(stop "- **Why you stopped:** parts done\n- **I need from you:** answer س354")
+check "session summary: waits" '[ -z "$out" ]'
+out=$(stop '1. **Built:** part 8\n2. **Next:** none')
+check "next is none: waits" '[ -z "$out" ]'
+out=$(stop "I ran the tests and fixed a typo.")
+check "not a part summary: waits" '[ -z "$out" ]'
+commit x; out=$(stop "$PART" false '[{"id":"b1","status":"running"}]')
+check "background task running: waits" '[ -z "$out" ]'
 
-: > "$P/.log"
-echo '{"stop_hook_active":false,"background_tasks":[{"id":"t1","status":"running"}]}' | python3 "$S" hook stop
-check "stop with background task: no alert" 'grep -q "background work still running" "$P/.log" && ! grep -q "Waiting for you" "$P/.log"'
-echo '{"stop_hook_active":false,"background_tasks":[]}' | python3 "$S" hook stop
-check "stop idle: alert tried" 'grep -q "Waiting for you" "$P/.log"'
-out=$(echo '{"error":"rate_limit"}' | python3 "$S" hook stopfailure)
-check "stopfailure: no stdout" '[ -z "$out" ]'
+echo '{"session_id":"'$SID'","prompt":"hello"}' | python3 "$S" hook prompt >/dev/null
+export AUTOMATOR_MAX_PARTS=2
+commit a; o1=$(stop "$PART"); commit b; o2=$(stop "$PART"); commit c; o3=$(stop "$PART")
+check "cap of 2: third waits" 'blocks "$o1" && blocks "$o2" && [ -z "$o3" ]'
+echo '{"session_id":"'$SID'","prompt":"go on"}' | python3 "$S" hook prompt >/dev/null
+commit d; out=$(stop "$PART")
+check "owner message resets the cap" 'blocks "$out"'
+unset AUTOMATOR_MAX_PARTS
+
+out=$(echo '{"session_id":"'$SID'","prompt":" استمر "}' | python3 "$S" hook prompt)
+check "استمر: injects OZO handover" 'echo "$out" | grep -q "part 5"'
+out=$(echo '{"session_id":"'$SID'","prompt":"استمر في الشغل"}' | python3 "$S" hook prompt)
+check "other text: silent" '[ -z "$out" ]'
 out=$(echo 'not json' | python3 "$S" hook stop; echo "rc=$?")
 check "bad input: exits 0" 'echo "$out" | grep -q "rc=0"'
-python3 "$S" on my_topic-123 >/dev/null
-check "on with topic" 'grep -q my_topic-123 "$P/.claude/automator.json"'
-out=$(python3 "$S" on "bad topic!" ; echo "rc=$?")
-check "bad topic rejected" 'echo "$out" | grep -q "rc=1"'
 
 python3 "$S" off >/dev/null
-check "off: mode off" 'grep -q "\"mode\": \"off\"" "$P/.claude/automator.json"'
-check "off: CLAUDE.md back byte for byte" 'cmp -s "$P/CLAUDE.md" "$P/.orig"'
-out=$(echo '{"prompt":"استمر"}' | python3 "$S" hook prompt)
-check "off: prompt hook silent" '[ -z "$out" ]'
-
-# --- alerts mode via environment only (no files in the project, like OZO) ---
-export CLAUDE_PROJECT_DIR="$Q" AUTOMATOR_MODE=alerts AUTOMATOR_HANDOFF=docs/build/log/handover.md
-mkdir -p "$Q/docs/build/log"; printf 'Next: part 5\n' > "$Q/docs/build/log/handover.md"
-echo '{"trigger":"auto","session_id":"s2"}' | python3 "$S" hook precompact > "$P/.pcq"
-check "alerts: precompact prints nothing" '[ ! -s "$P/.pcq" ]'
-out=$(echo '{"source":"compact","session_id":"s2"}' | python3 "$S" hook sessionstart)
-check "alerts: sessionstart injects nothing" '[ -z "$out" ]'
-out=$(echo '{"prompt":"استمر"}' | python3 "$S" hook prompt)
-check "alerts: استمر reads the custom handoff path" 'echo "$out" | grep -q "part 5" && echo "$out" | grep -q "docs/build/log/handover.md"'
-check "alerts via env: no file written in project" '[ -z "$(git -C "$Q" status --short | grep -v "^?? docs/" )" ] && [ ! -e "$Q/.claude" ] && [ ! -e "$Q/CLAUDE.md" ]'
+commit e; out=$(stop "$PART")
+check "/auto off in clone beats env on" '[ -z "$out" ]'
+check "nothing to commit after on/off" '[ -z "$(git -C "$P" status --short | grep -v "^?? \.log$")" ]'
+python3 "$S" on >/dev/null
+out=$(python3 "$S" status)
+check "status shows on from this clone" 'echo "$out" | grep -q "auto: on (from this clone)"'
 AUTOMATOR_HANDOFF=../../etc/passwd python3 "$S" status > "$P/.st"
-check "handoff path cannot leave the project" 'grep -q "handoff file: HANDOFF.md" "$P/.st"'
+check "handoff path cannot leave the project" 'grep -q "handoff note: docs/build/log/handover.md" "$P/.st"'
+grep -q -E "ntfy|notify" "$S"; check "no notification code left" '[ $? -ne 0 ]'
 
+rm -f /tmp/automator-state-$SID.json
 exit $fail

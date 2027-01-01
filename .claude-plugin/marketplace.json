@@ -7,7 +7,7 @@
     {
       "name": "auto",
       "source": "./",
-      "description": "Keeps long builds going across context compaction, with ntfy phone alerts."
+      "description": "For OZO: continue from one plan part to the next by itself."
     }
   ]
 }
