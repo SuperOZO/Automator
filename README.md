@@ -8,7 +8,7 @@
 - **قبل الضغط (PreCompact):** تطلب من Claude يحفظ في الملخص الهدف، وين وقف، والخطوة الجاية.
 - **بعد الضغط (SessionStart):** تحط محتوى HANDOFF.md قدام Claude باش يحدثه ويكمل بروحه.
 - **كلمة "استمر":** لما تكتبها لحالها، Claude يقرا HANDOFF.md من جديد ويكمل من آخر نقطة.
-- **تشغيل وإيقاف لكل مشروع:** `/auto on` و `/auto off`. لما تكون موقفة، الـ hooks ما تديرش شي في المشروع هذا.
+- **تشغيل وإيقاف لكل مشروع:** `/auto on` أو `/auto alerts` للتنبيهات بس، و `/auto off`. لما تكون موقفة، الـ hooks ما تديرش شي في المشروع هذا.
 - **تنبيهات ntfy:** لما تنضغط الجلسة وترجع تكمل، لما يوقف Claude ويستناك، لما يحتاج موافقتك، ولما يوقف بسبب حد الاستخدام (هذي الأخيرة ما تجربتش).
 
 ## التركيب (مرة وحدة، من النقال)
@@ -31,37 +31,54 @@
 
 ## التشغيل في أي مشروع
 
-في جلسة على المستودع اللي تبيه اكتب:
+فيه وضعين:
 
-```
-/auto on
-```
+- **كامل (`/auto on`):** لمشروع ما عندهش ملف تسليم. يزيد أسطر في `CLAUDE.md` مرة وحدة، ويعمل `HANDOFF.md` من قالب، ويشغل التنبيهات.
+- **تنبيهات بس (`/auto alerts`):** لمشروع عنده طريقته الخاصة زي OZO. ما يلمسش `CLAUDE.md` وما يعملش ملف تسليم. كلمة "استمر" تقرا ملف التسليم متاع المشروع.
 
-هذا يدير 3 حاجات ويعمل commit ليهم:
+الأوامر ما تعملش commit ولا push. لو تبي الإعداد يقعد في الجلسات الجاية، قول لـ Claude يعمل commit.
 
-- `.claude/automator.json` فيه `"enabled": true`
-- يزيد في `CLAUDE.md` الأسطر هذي مرة وحدة:
+أسطر `CLAUDE.md` في الوضع الكامل:
 
 ```
 <!-- automator:start -->
 ## Automator
 - At the start of a session, read HANDOFF.md and continue from its last point.
-- After every finished step, update HANDOFF.md: what was done, where you stopped, the next step.
+- After every finished step, update HANDOFF.md: the next step, where you stopped, what was done.
 - When the user types "استمر", re-read HANDOFF.md and continue from the last point.
+- If a question is waiting for the owner, ask it and wait instead of continuing.
 <!-- automator:end -->
 ```
 
-- `HANDOFF.md` من قالب، لو مش موجود.
-
 أوامر أخرى (لو `/auto` تضارب مع أمر ثاني، اكتب `/auto:auto` بداله):
 
-- `/auto off` يطفيها في المشروع ويشيل الأسطر من CLAUDE.md (يخلي HANDOFF.md).
+- `/auto off` يطفيها ويرجع `CLAUDE.md` زي ما كان بالضبط (يخلي ملف التسليم).
 - `/auto status` يوريك الحالة.
 - `/auto test` يبعت تنبيه تجربة.
 
+## بدون ولا ملف في المستودع (مناسب لـ OZO)
+
+في إعدادات البيئة السحابية، تحت Environment variables:
+
+```
+AUTOMATOR_MODE=alerts
+AUTOMATOR_HANDOFF=docs/build/log/handover.md
+AUTOMATOR_NTFY_TOPIC=اسم-الـtopic-متاعك
+```
+
+هكي ما يتحط حتى ملف في المستودع، فما تشتغلش فحوص GitHub زيادة. المتغيرات هذي تنطبق على كل مستودع يستعمل نفس البيئة، وتغلب على `/auto on` و `/auto off`.
+
+## التنبيهات
+
+- **رجع يكمل:** بعد الضغط التلقائي بس. بعد `/compact` اليدوي ما يوصلش، لأنك أنت اللي طلبته.
+- **يستناك:** لما يوقف Claude. ما يوصلش لو في مهام شغالة في الخلفية.
+- **يحتاج موافقتك:** لما يطلب إذن.
+- **حد الاستخدام أو خطأ:** لما يوقف بسبب خطأ من الـ API (حد الاستخدام ما تجربش).
+
 ## ملاحظات
 
-- **داخل نفس الجلسة:** بعد الضغط، HANDOFF.md موجود على الجهاز وClaude يكمل بروحه.
+- **قبل الضغط:** الـ hook ما يقدرش يخلي Claude يكتب في الملف قبل الضغط. يقدر بس يوجه الملخص، والتحديث يصير بعد الضغط.
+- **داخل نفس الجلسة:** بعد الضغط، ملف التسليم موجود على الجهاز وClaude يكمل بروحه.
 - **جلسة جديدة:** الجلسة الجديدة تبدا من الفرع الرئيسي (main). لو HANDOFF.md والإعداد مازالوا في فرع ما اندمجش، قول للجلسة الجديدة تشتغل على الفرع هذاك.
 - **ما تبنيتش:** الرجوع بروحه بعد ما يرجع حد الاستخدام (مأجل).
 - **على كمبيوتر (اختياري):** في الطرفية: `claude plugin install auto --marketplace SuperOZO/automator`
